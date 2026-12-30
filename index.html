@@ -71,12 +71,10 @@ function pesan(t){$('ps').textContent=t;$('ps').hidden=false;clearTimeout(pt);pt
 // Aturan skor sama dengan sheet Skala_Nilai: [maks, min, batas awal, lebar range, kurangi per tingkat, arah]
 function skala(){return D.skala||[[25,10,.5,.25,.5,1],[15,5,1,.5,.5,1],[20,8,92,1,.5,-1],[15,5,2,.5,.5,1],[25,10,.5,.25,.5,1]]}
 function poin(x,k){return Math.max(k[1],k[0]-k[4]*Math.ceil(Math.max(0,Math.round(k[5]*(x-k[2])/k[3]*1e6)/1e6)))}
-// Persen kebun = rata-rata persen divisinya, tertimbang jumlah sampel (sama dengan sheet Penilaian_Baru)
-function bobot(b,a){var G=kumpul(b,function(r){return kKebun(r)+'|'+kDiv(r)},a),H={};Object.keys(G).forEach(function(k){var v=G[k],e=k.split('|')[0],h=H[e]=H[e]||[0,0,0,0,0,0];if(!v[9])return;h[5]+=v[0];for(var i=0;i<5;i++)h[i]+=v[0]*v[i+2]/v[9]*100});Object.keys(H).forEach(function(e){H[e]=H[e].map(function(x){return H[e][5]?x/H[e][5]:0})});return H}
-function nilai(v,w){var J=v[9],p=function(i){return J?v[i]/J*100:0},q=w||[p(2),p(3),p(4),p(5),p(6)],r={n:v[0],ton:v[1],me:q[0],ku:q[1],ma:q[2],le:q[3],ja:q[4],pa:p(7),ha:p(8),br:v[1]?v[10]/v[1]*100:0,J:J},k=skala();r.s=J?q.slice(0,5).reduce(function(a,x,i){return a+poin(x,k[i])},0):0;return r}
+function nilai(v){var J=v[9],p=function(i){return J?v[i]/J*100:0},q=[p(2),p(3),p(4),p(5),p(6)],r={n:v[0],ton:v[1],me:q[0],ku:q[1],ma:q[2],le:q[3],ja:q[4],pa:p(7),ha:p(8),br:v[1]?v[10]/v[1]*100:0,J:J},k=skala();r.s=J?q.slice(0,5).reduce(function(a,x,i){return a+poin(x,k[i])},0):0;return r}
 // Jumlahkan semua baris sejak Januari sampai batas (bb-hh), dikelompokkan per kunci
 function kumpul(batas,kunci,mulai){var G={};D.baris.forEach(function(b){if(b[0]>batas||(mulai&&b[0]<mulai))return;var k=kunci(b);if(k===null)return;var g=G[k]=G[k]||[0,0,0,0,0,0,0,0,0,0,0];for(var j=0;j<11;j++)g[j]+=b[j+2]});return G}
-function urut(G,w){var a=Object.keys(G).map(function(k){var r=nilai(G[k],w&&w[k]);r.k=k;return r}).filter(function(r){return r.J});a.sort(function(x,y){return y.s-x.s||y.ma-x.ma});a.forEach(function(x){x.no=1+a.filter(function(y){return y.s>x.s}).length});return a}
+function urut(G){var a=Object.keys(G).map(function(k){var r=nilai(G[k]);r.k=k;return r}).filter(function(r){return r.J});a.sort(function(x,y){return y.s-x.s||y.ma-x.ma});a.forEach(function(x){x.no=1+a.filter(function(y){return y.s>x.s}).length});return a}
 var kKebun=function(b){return D.divisi[b[1]][1]},kDiv=function(b){return D.divisi[b[1]][0]};
 function nmKebun(k){return D.kebun[k]&&D.kebun[k][0]||'Kebun '+k}
 function nmPendek(k){return nmKebun(k).replace(/ Estate$/,'')}
@@ -124,7 +122,7 @@ function gambar(){
 function ringkasan(){
   var b=batas(),t=nilai(isi(function(){return'x'}).x),bl=kumpul(b,function(r){return r[0].slice(0,2)}),ti=Object.keys(bl).sort().map(function(m){var v=nilai(bl[m]);v.b=+m;return v}).filter(function(v){return v.J});
   var lo=Math.min(80,Math.floor(Math.min.apply(null,ti.map(function(x){return x.ma})))-1),hi=Math.max(88,Math.ceil(Math.max.apply(null,ti.map(function(x){return x.ma})))+1),y=function(v){return Math.round(108-(v-lo)/(hi-lo)*92)},x=function(m){return 14+(m-1)*27};
-  var kb=urut(isi(kKebun),bobot(batas(),mulai())),dv=urut(isi(kDiv)),ak=ti[ti.length-1],ok=t.ma>=85,sj=S.mode==='satu'?'di bulan '+BLN[S.bulan-1]:'sejak Januari';
+  var kb=urut(isi(kKebun)),dv=urut(isi(kDiv)),ak=ti[ti.length-1],ok=t.ma>=85,sj=S.mode==='satu'?'di bulan '+BLN[S.bulan-1]:'sejak Januari';
   return'<div class="k"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px"><div><b>Buah matang</b><div class="n" style="font-size:52px;line-height:1">'+km(t.ma)+'%</div></div><div class="s" style="text-align:right;font-size:14px">Target min. 85%<br><b class="'+(ok?'h':'o')+'">'+(ok?'Tercapai':'Kurang '+km(Math.max(.1,85-t.ma))+' poin')+'</b></div></div>'+
   '<svg viewBox="0 0 326 136" style="display:block;width:100%;margin-top:8px" role="img" aria-label="Persen buah matang per bulan: '+ti.map(function(v){return BLN[v.b-1]+' '+km(v.ma)}).join(', ')+'"><line x1="0" x2="326" y1="'+y(85)+'" y2="'+y(85)+'" stroke="'+O+'" stroke-width="1.5" stroke-dasharray="5 4"/><text x="326" y="10" text-anchor="end" font-size="12" fill="'+O+'">- - target 85%</text><polyline points="'+ti.map(function(v){return x(v.b)+','+y(v.ma)}).join(' ')+'" fill="none" stroke="'+H+'" stroke-width="2.5" stroke-linejoin="round"/>'+
   ti.map(function(v){return(S.mode==='satu'&&v.b===S.bulan?'<circle cx="'+x(v.b)+'" cy="'+y(v.ma)+'" r="8" fill="none" stroke="#16241B" stroke-width="1.5"/>':'')+'<circle cx="'+x(v.b)+'" cy="'+y(v.ma)+'" r="4" fill="'+(v.ma>=85?H:O)+'"/><text x="'+x(v.b)+'" y="132" text-anchor="middle" font-size="12" fill="#47574C">'+BLN[v.b-1][0]+'</text>'}).join('')+'</svg>'+
@@ -135,12 +133,12 @@ function ringkasan(){
   '<button class="pu" data-a="keluar">Ganti PIN</button>'}
 function ket(r){return'Matang '+km(r.ma)+'%, mentah '+km(r.me)+'%'+(r.n<(S.mode==='satu'?5:20)?' ('+r.n+' truk)':'')}
 function peringkat(){
-  var isK=S.jenis==='kebun',f=isK?kKebun:kDiv,L=urut(isi(f),isK&&bobot(batas(),mulai())),P={},nk=urut(isi(kKebun)).length,nd=urut(isi(kDiv)).length,lb=lalu(),Z=lb?urut(isiLalu(f),isK&&bobot(du(lb)+'-31',S.mode==='satu'?du(lb)+'-01':'')):[],l=Z.length;Z.forEach(function(x){P[x.k]=x.no});
+  var isK=S.jenis==='kebun',f=isK?kKebun:kDiv,L=urut(isi(f)),P={},nk=urut(isi(kKebun)).length,nd=urut(isi(kDiv)).length,lb=lalu(),Z=lb?urut(isiLalu(f)):[],l=Z.length;Z.forEach(function(x){P[x.k]=x.no});
   return'<div class="pl"><button data-j="kebun" aria-pressed="'+isK+'">'+nk+' kebun</button><button data-j="divisi" aria-pressed="'+!isK+'">'+nd+' divisi</button></div><div class="s">'+(l?'Naik dan turun dibanding '+(S.mode==='satu'?'bulan ':'s/d ')+BLN[lalu()-1]+'. ':'')+'Skor maksimal 100.</div><ol>'+
   L.map(function(r){var g=P[r.k]?P[r.k]-r.no:null;return'<li><b'+(r.no<4?' class="h" style="color:'+H+'"':'')+'>'+r.no+'</b><span><b>'+esc(isK?r.k+' '+nmPendek(r.k):nmDiv(r.k))+'</b><span class="bar"><i style="width:'+r.s+'%;background:'+(r.s>=90?H:r.s>=80?'#7FA98E':'#D0702F')+'"></i></span><span class="s">'+ket(r)+'</span></span><span class="gr" style="'+(g?'color:'+(g>0?H:O):'')+'">'+(!l?'':g===null?'Baru':g>0?'Naik '+g:g<0?'Turun '+-g:'Tetap')+'</span><b>'+km(r.s)+'</b></li>'}).join('')+'</ol>'}
 function divKebun(){return Object.keys(kumpul('12-31',function(x){return kKebun(x)===S.kebun?kDiv(x):null})).sort(urutDiv)}
 function urutDiv(x,y){var a=+x.split('-')[1]||99,c=+y.split('-')[1]||99;return a-c||(x<y?-1:1)}
-function isiReport(){var L=urut(isi(S.div?kDiv:kKebun),!S.div&&bobot(batas(),mulai())),r=L.filter(function(x){return x.k===(S.div||S.kebun)})[0];if(!r)return null;
+function isiReport(){var L=urut(isi(S.div?kDiv:kKebun)),r=L.filter(function(x){return x.k===(S.div||S.kebun)})[0];if(!r)return null;
   // Satu divisi: rincian per bulan. Seluruh divisi: rincian per divisi
   var G=S.div?kumpul(batas(),function(x){return kDiv(x)===S.div?x[0].slice(0,2):null}):isi(function(x){return kKebun(x)===S.kebun?kDiv(x):null}),d=urut(G).sort(function(x,y){return S.div?x.k-y.k:urutDiv(x.k,y.k)});d.forEach(function(x){x.nm=S.div?BLN[x.k-1].slice(0,3):nmDiv(x.k,1)});
   return{jd:S.div?'Bulan':'Divisi',se:S.div?'divisi':'kebun',r:r,dari:L.length,d:d,m:[['Mentah',r.me,'0%',r.me>0],['Kurang matang',r.ku,'maks. 5%',r.ku>5],['Matang',r.ma,'min. 85%',r.ma<85],['Lewat matang',r.le,'maks. 5%',r.le>5],['Janjang kosong',r.ja,'maks. 1%',r.ja>1],['Parthenocarpic',r.pa,'maks. 1%',r.pa>1],['Buah keras',r.ha,'maks. 3%',r.ha>3],['Brondolan',r.br,'7 - 12%',r.br<7||r.br>12]]}}
