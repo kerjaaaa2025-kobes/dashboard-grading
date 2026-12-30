@@ -1,5 +1,5 @@
 // Ganti angka versi setiap kali file aplikasi diubah
-var V='dash-v8',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+var V='dash-v9',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','logo.png'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(V).then(function(c){return c.addAll(F.map(function(u){return new Request(u,{cache:'reload'})}))}).then(function(){return self.skipWaiting()}))});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(x){return x.indexOf('dash-')===0&&x!==V}).map(function(x){return caches.delete(x)}))}).then(function(){return self.clients.claim()}))});
 self.addEventListener('push',function(e){var d={};try{d=e.data.json().data||{}}catch(x){}e.waitUntil(self.registration.showNotification(d.judul||'Dashboard Grading',{body:d.isi||'',icon:'icon-192.png',tag:d.id||'grading',data:{n:d.n||''},lang:'id'}))});
