@@ -112,10 +112,33 @@ async function muat(tahun,diam){
 function pasang(d){var lama=D,ikut=lama&&lama.tahun===d.tahun&&S.tgl===(lama.akhir||'');D=d;D.akhir=akhir();
   if(!lama||lama.tahun!==d.tahun||ikut||!S.tgl){S.tgl=D.akhir;if(!lama||lama.tahun!==d.tahun||S.mode==='tanggal')S.bulan=+D.akhir.slice(0,2)||1}
   if(!lama||lama.tahun!==d.tahun||S.dari>S.tgl)S.dari='01-01';
-  S.tahun=d.tahun;simpan('tahun',d.tahun);var ks=Object.keys(kumpul('12-31',kKebun)).sort();var sk=ambil('kebun');if(ks.indexOf(sk)>=0){S.kebun=sk;S.div=ambil('div')||''}else if(ks.indexOf(S.kebun)<0)S.kebun=ks[0]||'';gambar()}
+  S.tahun=d.tahun;simpan('tahun',d.tahun);var ks=Object.keys(kumpul('12-31',kKebun)).sort();var sk=ambil('kebun');if(ks.indexOf(sk)>=0){S.kebun=sk;S.div=ambil('div')||''}else if(ks.indexOf(S.kebun)<0)S.kebun=ks[0]||'';bukaTuju();gambar()}
 function masuk(p){['fl','nv','th','mu'].forEach(function(i){$(i).hidden=true});$('jd').textContent='Dashboard Grading TBS';
   $('is').innerHTML='<form class="k" id="fm"><h2>Masuk</h2><label class="lb">PIN dashboard<input id="pi" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></label>'+(p?'<p class="o" role="alert">'+esc(p)+'</p>':'')+'<button class="pj">Buka dashboard</button><p class="s">Cukup sekali di HP ini. Minta PIN ke admin grading.</p></form>';
   $('fm').onsubmit=function(e){e.preventDefault();var v=$('pi').value.trim();if(!v)return $('pi').focus();pin=v;D=null;muat(ambil('tahun'))}}
+
+// ===== Notifikasi buah mentah. Kunci di bawah ini memang untuk umum, bukan rahasia
+var FB={apiKey:"AIzaSyDxBhag2RGSD_L1QuVDelQY3_gGXRNAjQM",projectId:"grading-tbs-b6861",messagingSenderId:"350251412119",appId:"1:350251412119:web:5b804eb81156050f6f17d2"},VK='BJerY-_5amHJH3JMYXovnGJr0bpdp4Q11RqSLO2Oo7fbamnTPoCmHSKOh4GE7PFHJ4mnfDzw1lTNHA-3LKCzkVw',GS='https://www.gstatic.com/firebasejs/13.5.1/',NF=ambil('notif'),nf=0,PN=null;
+function bisaNotif(){return'Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window}
+function iosHp(){return/iPhone|iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)}
+async function kodeHp(){var m=await Promise.all([import(GS+'firebase-app.js'),import(GS+'firebase-messaging.js')]),a=m[0].getApps().length?m[0].getApp():m[0].initializeApp(FB),o={serviceWorkerRegistration:await navigator.serviceWorker.ready};if(VK)o.vapidKey=VK;return m[1].getToken(m[1].getMessaging(a),o)}
+async function kirimKode(d){var r=await(await fetch(SERVER,{method:'POST',body:JSON.stringify({pin:pin,aksi:'notif',data:d})})).json();if(!r.ok)throw Error(r.pesan);return r.notif}
+function kartuNotif(){var b=km(D.batasMentah===undefined?4:D.batasMentah).replace(',0','')+'%',i=NF&&bisaNotif()&&Notification.permission==='granted';
+  return'<div class="k"><h2>Notifikasi buah mentah</h2>'+(i?'<div class="s">Aktif untuk '+esc(NF.nama)+'. HP ini diberi tahu kalau ada truk dengan buah mentah di atas '+b+'.</div><button class="pu" data-a="nmati">Matikan di HP ini</button>':
+  !bisaNotif()?'<div class="s">'+(iosHp()?'Di iPhone, pasang dulu dashboard ini: buka lewat Safari, ketuk Bagikan, lalu Tambah ke Layar Utama. Setelah itu buka dari ikonnya.':'Browser ini tidak mendukung notifikasi. Buka dashboard lewat Chrome.')+'</div>':
+  Notification.permission==='denied'?'<div class="s">Notifikasi diblokir di HP ini. Izinkan dulu di pengaturan situs atau aplikasi, lalu buka lagi dashboard.</div>':
+  nf?'<form id="nform"><label class="lb">Nama Anda<input id="nnama" maxlength="60" autocomplete="name" value="'+esc(NF&&NF.nama||'')+'"></label><button class="pj" id="nok">Aktifkan</button></form>':
+  '<div class="s">HP ini diberi tahu kalau ada truk dengan buah mentah di atas '+b+'.</div><button class="pj" style="margin-top:10px" data-a="nform">Aktifkan notifikasi</button>')+'</div>'}
+async function aktifkan(e){e.preventDefault();var n=$('nnama').value.trim(),t=$('nok');if(!n)return $('nnama').focus();t.disabled=true;t.textContent='Mengaktifkan...';
+  try{if(await Notification.requestPermission()!=='granted')throw Error('Izin notifikasi belum diberikan');var k=await kodeHp();await kirimKode({kode:k,lama:NF&&NF.kode,nama:n,alat:iosHp()?'iPhone/iPad':/Android/.test(navigator.userAgent)?'Android':'Komputer'});NF={nama:n,kode:k,t:Date.now()};simpan('notif',NF);nf=0;pesan('Notifikasi sudah aktif')}
+  catch(x){pesan(/fetch|network|import/i.test(x.message)?'Tidak tersambung, coba lagi':x.message)}gambar()}
+async function matikan(){try{await kirimKode({kode:NF.kode,mati:1});NF=null;simpan('notif',null);pesan('Notifikasi dimatikan')}catch(x){pesan('Belum bisa dimatikan, coba lagi saat online')}gambar()}
+// Kode HP bisa berganti sendiri, jadi dicek ulang sekali sehari
+async function segarkan(){if(!NF||!pin||!bisaNotif()||Notification.permission!=='granted'||Date.now()-NF.t<864e5)return;try{var k=await kodeHp(),r=await kirimKode({kode:k,lama:NF.kode,perbarui:1});if(r.aktif){NF.kode=k;NF.t=Date.now()}else NF=null;simpan('notif',NF);if(D)gambar()}catch(x){}}
+// Notifikasi diketuk: buka report divisi pada tanggal itu
+function tuju(n){n=String(n||'').split('|');if(!/^\d{4}-\d\d-\d\d$/.test(n[0])||!n[1])return;PN={th:n[0].slice(0,4),tgl:n[0].slice(5),div:n[1]};if(!pin)return;(function f(i){if(sibuk&&i<30)setTimeout(function(){f(i+1)},500);else if(PN)muat(PN.th)})(0)}
+function bukaTuju(){if(!PN||D.tahun!==PN.th)return;var v=D.divisi.map(function(x,i){return[x[0],x[1],i]}).filter(function(x){return x[0]===PN.div||x[0].slice(-PN.div.length-1)==='-'+PN.div})[0];if(!v||!D.baris.some(function(b){return b[1]===v[2]&&b[0]===PN.tgl}))return;
+  S.tab='kebun';S.mode='tanggal';S.dari=S.tgl=PN.tgl;S.kebun=v[1];S.div=v[0];simpan('kebun',v[1]);simpan('div',v[0]);PN=null;scrollTo(0,0)}
 
 function gambar(){
   ['fl','nv','th','mu'].forEach(function(i){$(i).hidden=false});
@@ -141,7 +164,7 @@ function ringkasan(){
   ti.map(function(v){return(S.mode==='satu'&&v.b===S.bulan?'<circle cx="'+x(v.b)+'" cy="'+y(v.ma)+'" r="8" fill="none" stroke="#16241B" stroke-width="1.5"/>':'')+'<circle cx="'+x(v.b)+'" cy="'+y(v.ma)+'" r="4" fill="'+(v.ma>=85?H:O)+'"/><text x="'+x(v.b)+'" y="132" text-anchor="middle" font-size="12" fill="#47574C">'+BLN[v.b-1][0]+'</text>'}).join('')+'</svg>'+
   (ak.n<50&&ti.length>1?'<div class="s">'+BLN[ak.b-1]+' baru '+ak.n+' truk, jadi titiknya belum mewakili.</div>':'')+'</div>'+
   '<div class="g2">'+[['Mentah',km(t.me)+'%','Target 0%',t.me>0],['Janjang kosong',km(t.ja)+'%','Target maks. 1%',t.ja>1],['Truk digrading',rb(t.n),sj],['Tonase',rb(t.ton/1000)+' ton',sj]].map(function(k){return'<div class="k"><div>'+k[0]+'</div><div class="n'+(k[3]?' o':'')+'">'+k[1]+'</div><div class="s">'+k[2]+'</div></div>'}).join('')+'</div>'+
-  '<div class="k"><h2>Kebun terbaik</h2>'+kb.slice(0,3).map(function(r){return'<div class="r"><b>'+r.no+'</b><span>'+esc(r.k+' '+nmPendek(r.k))+'</span><b>'+km(r.s)+'</b></div>'}).join('')+'</div>'+
+  kartuNotif()+'<div class="k"><h2>Kebun terbaik</h2>'+kb.slice(0,3).map(function(r){return'<div class="r"><b>'+r.no+'</b><span>'+esc(r.k+' '+nmPendek(r.k))+'</span><b>'+km(r.s)+'</b></div>'}).join('')+'</div>'+
   '<div class="k"><h2 class="o">Divisi yang perlu perhatian</h2>'+dv.slice(-3).reverse().map(function(r){return'<div class="r"><span><b>'+esc(nmDiv(r.k))+'</b><br><span class="s">'+ket(r)+'</span></span><b>'+km(r.s)+'</b></div>'}).join('')+'</div>'+
   '<button class="pu" data-a="keluar">Ganti PIN</button>'}
 function ket(r){return'Matang '+km(r.ma)+'%, mentah '+km(r.me)+'%'+(r.n<(dariJan()?20:5)?' ('+r.n+' truk)':'')}
@@ -182,11 +205,14 @@ async function kirim(unduh){var c=gambarReport(),b=await new Promise(function(r)
 
 document.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var x=b.dataset;
   if(x.t){S.tab=x.t;gambar();scrollTo(0,0)}else if(x.m){S.mode=x.m;gambar()}else if(x.b){S.bulan=+x.b;gambar()}else if(x.d){S.dari=S.tgl=x.d;gambar()}else if(x.j){S.jenis=x.j;gambar()}
-  else if(x.a==='wa')kirim();else if(x.a==='unduh')kirim(1);else if(x.a==='keluar'){pin='';simpan('pin',null);D=null;masuk()}else if(b.id==='mu')muat(D&&D.tahun)});
+  else if(x.a==='wa')kirim();else if(x.a==='unduh')kirim(1);else if(x.a==='nform'){nf=1;gambar();$('nnama').focus()}else if(x.a==='nmati')matikan();else if(x.a==='keluar'){pin='';simpan('pin',null);D=null;masuk()}else if(b.id==='mu')muat(D&&D.tahun)});
+document.addEventListener('submit',function(e){if(e.target.id==='nform')aktifkan(e)});
 document.addEventListener('change',function(e){var i=e.target.id,v=e.target.value;
   if(i==='kb'){S.kebun=v;S.div='';simpan('kebun',v);simpan('div','');gambar()}else if(i==='dv'){S.div=v;simpan('div',v);gambar()}else if(i==='th')muat(v);
   else if(i==='tg'||i==='tm'){var t=v.slice(5),a=i==='tm';if(!v||v.slice(0,4)!==D.tahun||t>D.akhir){$(i).value=D.tahun+'-'+(a?S.dari:S.tgl);return pesan('Pilih tanggal antara 1 Jan dan '+tglTeks(D.akhir)+' '+D.tahun)}if(a){S.dari=t;if(S.tgl<t)S.tgl=t}else{S.tgl=t;if(S.dari>t)S.dari=t}gambar()}});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&D&&Date.now()-D.jam>3e5)muat(D.tahun,1)});
-if('serviceWorker'in navigator){var lm=navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(lm)location.reload()});navigator.serviceWorker.register('sw.js')}
+if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.n)tuju(e.data.n)});var lm=navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(lm)location.reload()});navigator.serviceWorker.register('sw.js')}
 if(pin){var c0=ambil('data_'+ambil('tahun'));if(c0)pasang(c0);muat('',1)}else masuk();
+if(location.hash.indexOf('#n=')===0){tuju(decodeURIComponent(location.hash.slice(3)));history.replaceState(null,'','./')}
+setTimeout(segarkan,4000);
 </script></body></html>

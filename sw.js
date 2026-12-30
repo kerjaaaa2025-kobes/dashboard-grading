@@ -1,5 +1,7 @@
 // Ganti angka versi setiap kali file aplikasi diubah
-var V='dash-v7',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+var V='dash-v8',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(V).then(function(c){return c.addAll(F.map(function(u){return new Request(u,{cache:'reload'})}))}).then(function(){return self.skipWaiting()}))});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(x){return x.indexOf('dash-')===0&&x!==V}).map(function(x){return caches.delete(x)}))}).then(function(){return self.clients.claim()}))});
+self.addEventListener('push',function(e){var d={};try{d=e.data.json().data||{}}catch(x){}e.waitUntil(self.registration.showNotification(d.judul||'Dashboard Grading',{body:d.isi||'',icon:'icon-192.png',tag:d.id||'grading',data:{n:d.n||''},lang:'id'}))});
+self.addEventListener('notificationclick',function(e){var n=e.notification.data&&e.notification.data.n||'';e.notification.close();e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(c){c=c.filter(function(x){return x.url.indexOf(self.registration.scope)===0})[0];if(!c)return self.clients.openWindow('./'+(n?'#n='+encodeURIComponent(n):''));c.postMessage({n:n});return c.focus()}))});
 self.addEventListener('fetch',function(e){if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(caches.open(V).then(function(c){return c.match(e.request,{ignoreSearch:true})}).then(function(r){return r||fetch(e.request)}))});
